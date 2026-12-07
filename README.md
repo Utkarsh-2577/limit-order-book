@@ -1,8 +1,19 @@
-## Benchmark
+# Limit Order Book (C++20)
 
-Measured over `1,000,000` mixed `BUY`, `SELL`, and `CANCEL` operations with prices clustered in `[95, 105]` (11 active tick levels, keeping the price tree L1-cache resident):
+A modular, price-time priority (FIFO) limit order book and matching engine written in modern C++20. Supports institutional order types (`LIMIT`, `IOC`, `FOK`, `ICEBERG`), priority-preserving order modifications, `O(1)` arbitrary cancellations, overflow-safe trade accounting, and real-time microstructure analytics.
 
-* **Throughput:** `9,509,554 ops/sec` (~9.51M ops/sec)
-* **Average Latency:** `105.16 ns/op`
-* **Executions:** `533,860` matched fills (`0.11s` total wall time)
-* **Build Flags:** `g++ -std=c++20 -O3` (single-threaded)
+## Architecture
+
+```text
+limit-order-book/
+├── include/
+│   ├── types.hpp            # Fixed-point helpers, deterministic RNG, CHECK invariants
+│   ├── book_side.hpp        # Single-sided price-time book, iceberg replenishment, sweep simulation
+│   ├── ledger.hpp           # Trade tape, __int128 notional accumulator, sliding-window VWAP
+│   └── matching_engine.hpp  # Crossing engine for LIMIT, IOC, FOK, ICEBERG, MODIFY, and CANCEL
+├── src/
+│   └── main.cpp             # CLI stream processor
+├── tests/
+│   └── fuzz_test.cpp        # Randomized invariant fuzzer (FOK atomicity, spread, microprice)
+└── bench/
+    └── benchmark.cpp        # Single-threaded throughput and latency benchmark

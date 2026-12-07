@@ -11,38 +11,54 @@ void run_tests(){
     i64 next_id = 1;
     i64 ts = 0;
 
-    for(int step = 0; step < 3000; ++step){
+    for(int step = 0; step < 5000; ++step){
         ts += rng.next_int(0, 3);
-        int action = static_cast<int>(rng.next_int(0, 3));
+        int action = static_cast<int>(rng.next_int(0, 5));
+        bool is_buy = (rng.next_int(0, 1) == 1);
+        i64 price = rng.next_int(97, 103);
+        i64 qty = rng.next_int(1, 20);
+
         if(action == 0){
             i64 id = next_id++;
-            engine.buy(id, rng.next_int(97, 103), rng.next_int(1, 15), ts);
+            engine.limit_order(is_buy, id, price, qty, ts);
             active_ids.push_back(id);
         }
         else if(action == 1){
             i64 id = next_id++;
-            engine.sell(id, rng.next_int(97, 103), rng.next_int(1, 15), ts);
+            engine.ioc_order(is_buy, id, price, qty, ts);
+        }
+        else if(action == 2){
+            i64 id = next_id++;
+            i64 prev_vol = engine.get_ledger().volume();
+            bool ok = engine.fok_order(is_buy, id, price, qty, ts);
+            if(!ok){
+                CHECK(engine.get_ledger().volume() == prev_vol, "Failed FOK executed partial volume");
+            }
+            else{
+                CHECK(engine.get_ledger().volume() == prev_vol+qty, "Succeeded FOK did not fill full qty");
+            }
+        }
+        else if(action == 3){
+            i64 id = next_id++;
+            i64 peak = rng.next_int(1, 6);
+            engine.iceberg_order(is_buy, id, price, qty, peak, ts);
             active_ids.push_back(id);
         }
-        else if(action == 2 && !active_ids.empty()){
+        else if(action == 4 && !active_ids.empty()){
+            size_t idx = static_cast<size_t>(rng.next_int(0, static_cast<i64>(active_ids.size())-1));
+            engine.modify(active_ids[idx], rng.next_int(97, 103), rng.next_int(1, 20), ts);
+        }
+        else if(!active_ids.empty()){
             size_t idx = static_cast<size_t>(rng.next_int(0, static_cast<i64>(active_ids.size())-1));
             engine.cancel(active_ids[idx]);
-        }
-        else{
-            auto imp = engine.market_impact(rng.next_int(0, 1) == 1, rng.next_int(1, 50));
-            if(imp.filled_qty > 0){
-                CHECK(imp.vwap > 0.0L && imp.worst_price > 0, "Invalid sweep result");
-            }
-            ld mp = engine.micro_price();
-            if(engine.best_bid() != -1 && engine.best_ask() != -1){
-                CHECK(mp >= engine.best_bid() && mp <= engine.best_ask(), "Microprice outside spread");
-            }
         }
 
         i64 bb = engine.best_bid();
         i64 ba = engine.best_ask();
         if(bb != -1 && ba != -1){
             CHECK(bb < ba, "Crossed book invariant violated");
+            ld mp = engine.micro_price();
+            CHECK(mp >= bb && mp <= ba, "Micro-price outside spread");
         }
     }
     cerr << "[OK] All local invariant & fuzz tests passed.\n";

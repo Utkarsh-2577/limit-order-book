@@ -21,12 +21,12 @@ int main(){
         int action = static_cast<int>(rng.next_int(0, 2));
         if(action == 0){
             i64 id = next_id++;
-            engine.buy(id, rng.next_int(95, 105), rng.next_int(1, 50), ts);
+            engine.limit_order(true, id, rng.next_int(95, 105), rng.next_int(1, 50), ts);
             live_ids.push_back(id);
         }
         else if(action == 1){
             i64 id = next_id++;
-            engine.sell(id, rng.next_int(95, 105), rng.next_int(1, 50), ts);
+            engine.limit_order(false, id, rng.next_int(95, 105), rng.next_int(1, 50), ts);
             live_ids.push_back(id);
         }
         else if(!live_ids.empty()){
